@@ -87,7 +87,7 @@ def ensure_react_nav_item(project_dir: Path, nav_line: str) -> None:
     if not layout.exists():
         return
     text = layout.read_text(encoding="utf-8")
-    import_new = 'import { Activity, Boxes, CloudCog, Download, LayoutDashboard, LogOut, Shield, Wifi } from "lucide-react";\n'
+    import_new = 'import { Activity, Archive, Bell, Boxes, Building2, Camera, Clock3, CloudCog, Cpu, CreditCard, Database, Download, FileText, Gauge, KeyRound, LayoutDashboard, LockKeyhole, LogOut, Map, Puzzle, Shield, TrendingUp, Webhook, Wifi, Workflow, Wrench } from "lucide-react";\n'
     for line in text.splitlines(keepends=True):
         if 'from "lucide-react";' in line and line != import_new:
             text = text.replace(line, import_new, 1)
@@ -100,4 +100,41 @@ def ensure_react_nav_item(project_dir: Path, nav_line: str) -> None:
         text = text.replace(marker, marker + nav_line + "\n", 1)
     elif "  ];" in text:
         text = text.replace("  ];", f"{nav_line}\n  ];", 1)
+    layout.write_text(text, encoding="utf-8")
+
+
+def remove_django_app(project_dir: Path, app_name: str) -> None:
+    settings = project_dir / "backend" / "config" / "settings.py"
+    if not settings.exists():
+        return
+    text = settings.read_text(encoding="utf-8")
+    text = text.replace(f'    "{app_name}",\n', "")
+    settings.write_text(text, encoding="utf-8")
+
+
+def remove_django_url(project_dir: Path, route: str, include_target: str) -> None:
+    urls = project_dir / "backend" / "config" / "urls.py"
+    if not urls.exists():
+        return
+    text = urls.read_text(encoding="utf-8")
+    text = text.replace(f'    path("{route}", include("{include_target}")),\n', "")
+    urls.write_text(text, encoding="utf-8")
+
+
+def remove_react_app_route(project_dir: Path, import_line: str, route_line: str) -> None:
+    app = project_dir / "frontend" / "src" / "App.jsx"
+    if not app.exists():
+        return
+    text = app.read_text(encoding="utf-8")
+    text = text.replace(f"{import_line}\n", "")
+    text = text.replace(f"{route_line}\n", "")
+    app.write_text(text, encoding="utf-8")
+
+
+def remove_react_nav_item(project_dir: Path, nav_line: str) -> None:
+    layout = project_dir / "frontend" / "src" / "components" / "Layout.jsx"
+    if not layout.exists():
+        return
+    text = layout.read_text(encoding="utf-8")
+    text = text.replace(f"{nav_line}\n", "")
     layout.write_text(text, encoding="utf-8")

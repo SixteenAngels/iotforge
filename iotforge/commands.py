@@ -170,7 +170,7 @@ def _add_auth_node(be: Path):
 # iotforge doctor
 # ══════════════════════════════════════════════════════════════════
 
-def cmd_doctor():
+def cmd_doctor(fix: bool = False):
     console.print("\n[bold]iotforge doctor[/bold] — checking your system\n")
 
     checks = [
@@ -206,6 +206,8 @@ def cmd_doctor():
     else:
         console.print("\n[yellow]Some tools are missing. Install them to unlock all iotforge features.[/yellow]")
         console.print("[dim]PlatformIO: pip install platformio  |  mosquitto: brew/apt install mosquitto[/dim]\n")
+        if fix:
+            _write_doctor_fix_script(checks)
 
 
 def _check_python():
@@ -229,6 +231,30 @@ def _check_cmd(*args):
         return True, out[:60]
     except Exception:
         return False, f"not found — install {args[0]}"
+
+
+def _write_doctor_fix_script(checks):
+    missing = []
+    for label, fn in checks:
+        ok, _detail = fn()
+        if not ok:
+            missing.append(label)
+    if not missing:
+        return
+
+    commands = [
+        "# Review these commands before running them.",
+        "winget install --id Git.Git -e",
+        "winget install --id OpenJS.NodeJS.LTS -e",
+        "winget install --id Docker.DockerDesktop -e",
+        "pip install platformio",
+        "winget install --id EclipseMosquitto.Mosquitto -e",
+        "winget install --id GitHub.cli -e",
+    ]
+    fix_path = Path.cwd() / "iotforge-doctor-fix.ps1"
+    fix_path.write_text("\n".join(commands) + "\n")
+    if console:
+        console.print(f"[cyan]Wrote suggested fix script:[/cyan] {fix_path}")
 
 
 # ══════════════════════════════════════════════════════════════════

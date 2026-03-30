@@ -59,6 +59,21 @@ def register_feature(project_path: Path, feature: str):
     _save_registry(registry)
 
 
+def unregister_feature(project_path: Path, feature: str):
+    """Remove a feature from a registered project's metadata."""
+    registry = _load_registry()
+    key = str(project_path.resolve())
+    meta = registry.get(key) or _detect_from_files(project_path)
+    if not meta:
+        return
+
+    meta["features"] = [item for item in meta.get("features", []) if item != feature]
+    meta["path"] = key
+    meta["project_name"] = meta.get("project_name", project_path.name)
+    registry[key] = meta
+    _save_registry(registry)
+
+
 def cmd_list(console):
     from rich.table import Table
     registry = _load_registry()
@@ -275,6 +290,35 @@ def _detect_from_files(project_dir: Path) -> dict | None:
         "shadow": project_dir / "backend" / "shadow",
         "export": project_dir / "backend" / "export",
         "rbac": project_dir / "backend" / "rbac",
+        "rules": project_dir / "backend" / "rules",
+        "scheduler": project_dir / "backend" / "scheduler",
+        "notifications": project_dir / "backend" / "notifications",
+        "maps": project_dir / "backend" / "maps",
+        "webhooks": project_dir / "backend" / "webhooks",
+        "audit": project_dir / "backend" / "audit",
+        "maintenance": project_dir / "backend" / "maintenance",
+        "multi-tenant": project_dir / "backend" / "multitenant",
+        "device-auth": project_dir / "backend" / "deviceauth",
+        "energy": project_dir / "backend" / "energy",
+        "backups": project_dir / "backend" / "backups",
+        "observability": project_dir / "backend" / "observability",
+        "camera": project_dir / "backend" / "camera",
+        "billing": project_dir / "backend" / "billing",
+        "sso": project_dir / "backend" / "sso",
+        "forecasting": project_dir / "backend" / "forecasting",
+        "provisioning": project_dir / "backend" / "provisioning",
+        "secrets": project_dir / "backend" / "secretsmgr",
+        "classifier": project_dir / "backend" / "classifier",
+        "rootcause": project_dir / "backend" / "rootcause",
+        "digitaltwin": project_dir / "backend" / "digitaltwin",
+        "timeseries": project_dir / "backend" / "timeseries",
+        "notebooks": project_dir / "backend" / "notebooks",
+        "hardening": project_dir / "backend" / "hardening",
+        "mobile": project_dir / "mobile" / "package.json",
+        "storybook": project_dir / ".storybook" / "main.js",
+        "k8s": project_dir / "deploy" / "k8s" / "deployment.yaml",
+        "seed": project_dir / "demo" / "seed-data.json",
+        "marketplace": project_dir / "plugins" / "marketplace.json",
         "e2e": project_dir / "e2e" / "playwright.config.js",
         "lora": project_dir / "firmware" / "src" / "lora.cpp",
         "docs": project_dir / "docs" / "openapi.yaml",

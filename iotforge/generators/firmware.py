@@ -67,7 +67,7 @@ def _main_cpp(board_key: str, sensors: list[str]) -> str:
     mqtt_client_init = 'PubSubClient mqttClient(wifiClient);'
 
     if b["has_wifi"]:
-        includes.insert(1, '#include <WiFi.h>' if board_key == "esp32" else '#include <ESP8266WiFi.h>')
+        includes.insert(1, '#include <WiFi.h>' if board_key in ("esp32", "esp32-s3", "esp32-c3") else '#include <ESP8266WiFi.h>')
         includes.insert(2, '#include <PubSubClient.h>')
         wifi_setup = """\
 void connectWiFi() {
@@ -386,7 +386,7 @@ def _rpi_sensors(sensors: list[str]) -> str:
             for field in SENSORS[s]["fields"]:
                 lines.append(f"def read_{s}_{field}() -> float:")
                 lines.append(f"    # TODO: replace with real {s} {field} read")
-                lines.append(f"    return round(random.uniform(0, 100), 2)\n")
+                lines.append("    return round(random.uniform(0, 100), 2)\n")
     if not sensors:
         lines.append("def read_sensor() -> float:")
         lines.append("    return round(random.uniform(0, 100), 2)")
@@ -408,31 +408,34 @@ def generate_firmware(config: dict, root: Path, sensors: list[str] = None):
 
     if b["lang"] == "python":
         # Raspberry Pi
-        (fw / "main.py").write_text(_rpi_main(project_name, sensors))
-        (fw / "config.py").write_text(_rpi_config(project_name))
-        (fw / "sensors.py").write_text(_rpi_sensors(sensors))
-        (fw / "requirements.txt").write_text("paho-mqtt>=2.0\nRPi.GPIO>=0.7\n")
+        (fw / "main.py").write_text(_rpi_main(project_name, sensors), encoding='utf-8')
+        (fw / "config.py").write_text(_rpi_config(project_name), encoding='utf-8')
+        (fw / "sensors.py").write_text(_rpi_sensors(sensors), encoding='utf-8')
+        (fw / "requirements.txt").write_text("paho-mqtt>=2.0\nRPi.GPIO>=0.7\n", encoding='utf-8')
         (fw / "README.md").write_text(
             f"# {project_name} — Raspberry Pi Firmware\n\n"
-            "```bash\npip install -r requirements.txt\npython main.py\n```\n"
+            "```bash\npip install -r requirements.txt\npython main.py\n```\n",
+            encoding='utf-8'
         )
     else:
         # PlatformIO (ESP32, ESP8266, Arduino, STM32)
         from iotforge.constants import SENSORS as SENSOR_DEFS
         sensor_libs = [SENSOR_DEFS[s]["lib"] for s in sensors if s in SENSOR_DEFS and SENSOR_DEFS[s]["lib"]]
 
-        (fw / "platformio.ini").write_text(_platformio_ini(board_key, sensor_libs))
+        (fw / "platformio.ini").write_text(_platformio_ini(board_key, sensor_libs), encoding='utf-8')
 
-        src = fw / "src"; src.mkdir(exist_ok=True)
-        inc = fw / "include"; inc.mkdir(exist_ok=True)
+        src = fw / "src"
+        src.mkdir(exist_ok=True)
+        inc = fw / "include"
+        inc.mkdir(exist_ok=True)
 
-        (src / "main.cpp").write_text(_main_cpp(board_key, sensors))
-        (src / "mqtt_handler.cpp").write_text(_mqtt_handler_cpp())
-        (src / "sensors.cpp").write_text(_sensors_cpp(sensors))
+        (src / "main.cpp").write_text(_main_cpp(board_key, sensors), encoding='utf-8')
+        (src / "mqtt_handler.cpp").write_text(_mqtt_handler_cpp(), encoding='utf-8')
+        (src / "sensors.cpp").write_text(_sensors_cpp(sensors), encoding='utf-8')
         (inc / "config.h").write_text(_config_h(
             project_name, board_key,
             broker_host=broker_cfg.get("host", "localhost"),
             broker_port=broker_cfg.get("port", 1883),
-        ))
-        (inc / "mqtt_handler.h").write_text(_mqtt_handler_h())
-        (inc / "sensors.h").write_text(_sensors_h(sensors))
+        ), encoding='utf-8')
+        (inc / "mqtt_handler.h").write_text(_mqtt_handler_h(), encoding='utf-8')
+        (inc / "sensors.h").write_text(_sensors_h(sensors), encoding='utf-8')

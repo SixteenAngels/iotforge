@@ -94,13 +94,16 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
+import { AuthProvider } from "./hooks/useAuth";
 import "./index.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </AuthProvider>
   </React.StrictMode>
 );
 """
@@ -126,6 +129,7 @@ import {{ Routes, Route, Navigate }} from "react-router-dom";
 import Layout from "./components/Layout";
 import Dashboard from "./pages/Dashboard";
 import DeviceDetail from "./pages/DeviceDetail";
+import Anomalies from "./pages/Anomalies";
 import Login from "./pages/Login";
 import {{ useAuth }} from "./hooks/useAuth";
 
@@ -135,9 +139,10 @@ export default function App() {{
   return (
     <Layout projectName="{project_name}">
       <Routes>
-        <Route path="/"           element={{<Dashboard />}} />
+        <Route path="/" element={{<Dashboard />}} />
         <Route path="/devices/:id" element={{<DeviceDetail />}} />
-        <Route path="*"           element={{<Navigate to="/" />}} />
+        <Route path="/anomalies" element={{<Anomalies />}} />
+        <Route path="*" element={{<Navigate to="/" />}} />
       </Routes>
     </Layout>
   );
@@ -148,7 +153,7 @@ export default function App() {{
 def _layout_jsx(project_name: str) -> str:
     return f"""\
 import {{ Link, useLocation }} from "react-router-dom";
-import {{ LayoutDashboard, Cpu, LogOut, Wifi }} from "lucide-react";
+import {{ Activity, Boxes, CloudCog, Download, LayoutDashboard, LogOut, Shield, Wifi }} from "lucide-react";
 import {{ useAuth }} from "../hooks/useAuth";
 
 export default function Layout({{ children, projectName }}) {{
@@ -157,6 +162,7 @@ export default function Layout({{ children, projectName }}) {{
 
   const nav = [
     {{ to: "/",        label: "Dashboard", icon: LayoutDashboard }},
+    {{ to: "/anomalies", label: "Anomalies", icon: Activity }},
   ];
 
   return (
@@ -166,7 +172,7 @@ export default function Layout({{ children, projectName }}) {{
         <div className="p-5 border-b border-gray-800">
           <div className="flex items-center gap-2">
             <Wifi className="text-brand-400" size={{20}} />
-            <span className="font-bold text-brand-400 text-lg">{project_name}</span>
+            <span className="font-bold text-brand-400 text-lg">{{projectName}}</span>
           </div>
         </div>
         <nav className="flex-1 p-3 space-y-1">
@@ -192,6 +198,56 @@ export default function Layout({{ children, projectName }}) {{
     </div>
   );
 }}
+"""
+
+
+def _anomalies_jsx() -> str:
+    return """\
+import { useEffect, useState } from "react";
+import { ShieldAlert } from "lucide-react";
+import api from "../lib/api";
+
+export default function Anomalies() {
+  const [items, setItems] = useState([]);
+
+  useEffect(() => {
+    api.get("/anomaly/anomalies/")
+      .then(({ data }) => setItems(data.results || data))
+      .catch(() => setItems([]));
+  }, []);
+
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex items-center gap-3">
+        <ShieldAlert className="text-brand-400" />
+        <div>
+          <h1 className="text-2xl font-bold">Anomalies</h1>
+          <p className="text-sm text-gray-400">Review flagged outliers and severity bands.</p>
+        </div>
+      </div>
+      <div className="rounded-2xl border border-gray-800 bg-gray-900 overflow-hidden">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-gray-800 text-left text-gray-500">
+              <th className="px-4 py-3">Device</th>
+              <th className="px-4 py-3">Field</th>
+              <th className="px-4 py-3">Severity</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <tr key={item.id} className="border-b border-gray-800/50">
+                <td className="px-4 py-3">{item.device_id}</td>
+                <td className="px-4 py-3">{item.field}</td>
+                <td className="px-4 py-3 capitalize">{item.severity}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 """
 
 
@@ -607,8 +663,370 @@ VITE_MQTT_WS_URL=ws://localhost:9001
 """
 
 
+# ── Vue.js ──────────────────────────────────────────────────────────────────
+
+def _vue_package_json(project_name: str) -> str:
+    return f"""\
+{{
+  "name": "{project_name}-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {{
+    "dev":     "vite",
+    "build":   "vite build",
+    "preview": "vite preview"
+  }},
+  "dependencies": {{
+    "vue":               "^3.4",
+    "vue-router":        "^4.3",
+    "pinia":             "^2.1",
+    "axios":             "^1.6",
+    "mqtt":              "^5.3",
+    "chart.js":          "^4.4",
+    "vue-chartjs":       "^5.3"
+  }},
+  "devDependencies": {{
+    "@vitejs/plugin-vue": "^5.0",
+    "vite":              "^5.2",
+    "tailwindcss":       "^3.4",
+    "autoprefixer":      "^10.4",
+    "postcss":           "^8.4",
+    "@types/node":       "^20.11"
+  }}
+}}
+"""
+
+
+def _vue_vite_config() -> str:
+    return """\
+import { defineConfig } from "vite";
+import vue from "@vitejs/plugin-vue";
+
+export default defineConfig({
+  plugins: [vue()],
+  server: {
+    port: 5173,
+    proxy: {
+      "/api": { target: "http://localhost:8000", changeOrigin: true },
+      "/ws":  { target: "ws://localhost:8000",   ws: true },
+    },
+  },
+});
+"""
+
+
+def _vue_index_html(project_name: str) -> str:
+    return f"""\
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{project_name} Dashboard</title>
+  </head>
+  <body class="bg-gray-950 text-gray-100">
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
+"""
+
+
+def _vue_main_js() -> str:
+    return """\
+import { createApp } from "vue";
+import { createRouter, createWebHistory } from "vue-router";
+import { createPinia } from "pinia";
+import App from "./App.vue";
+import "./index.css";
+
+import Dashboard from "./views/Dashboard.vue";
+import DeviceDetail from "./views/DeviceDetail.vue";
+import Login from "./views/Login.vue";
+
+const routes = [
+  { path: "/", component: Dashboard },
+  { path: "/devices/:id", component: DeviceDetail },
+  { path: "/login", component: Login },
+  { path: "/:pathMatch(.*)*", redirect: "/" },
+];
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+});
+
+const app = createApp(App);
+app.use(createPinia());
+app.use(router);
+app.mount("#app");
+"""
+
+
+def _vue_app_vue(project_name: str) -> str:
+    return f"""\
+<template>
+  <div id="app">
+    <router-view v-if="isAuthenticated" />
+    <Login v-else />
+  </div>
+</template>
+
+<script setup>
+import {{ computed }} from "vue";
+import {{ useAuthStore }} from "./stores/auth";
+import Login from "./views/Login.vue";
+
+const authStore = useAuthStore();
+const isAuthenticated = computed(() => authStore.token);
+</script>
+"""
+
+
+def _vue_dashboard_vue() -> str:
+    return """\
+<template>
+  <div class="p-6">
+    <h1 class="text-3xl font-bold mb-6">IoT Dashboard</h1>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+      <div class="bg-gray-800 p-6 rounded-lg">
+        <h3 class="text-lg font-semibold mb-2">Total Devices</h3>
+        <p class="text-3xl font-bold text-green-400">{{ devices.length }}</p>
+      </div>
+      <div class="bg-gray-800 p-6 rounded-lg">
+        <h3 class="text-lg font-semibold mb-2">Active Sensors</h3>
+        <p class="text-3xl font-bold text-blue-400">{{ activeSensors }}</p>
+      </div>
+      <div class="bg-gray-800 p-6 rounded-lg">
+        <h3 class="text-lg font-semibold mb-2">Messages/Hour</h3>
+        <p class="text-3xl font-bold text-purple-400">{{ messageRate }}</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-gray-800 p-6 rounded-lg">
+        <h3 class="text-lg font-semibold mb-4">Device Status</h3>
+        <div class="space-y-3">
+          <div v-for="device in devices" :key="device.id"
+               class="flex justify-between items-center p-3 bg-gray-700 rounded">
+            <span>{{ device.name }}</span>
+            <span :class="device.online ? 'text-green-400' : 'text-red-400'">
+              {{ device.online ? 'Online' : 'Offline' }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-gray-800 p-6 rounded-lg">
+        <h3 class="text-lg font-semibold mb-4">Recent Activity</h3>
+        <div class="space-y-2 text-sm">
+          <div v-for="activity in recentActivity" :key="activity.id"
+               class="text-gray-300">
+            {{ activity.message }}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import {{ ref, onMounted }} from "vue";
+
+const devices = ref([
+  {{ id: 1, name: "ESP32-01", online: true }},
+  {{ id: 2, name: "ESP8266-01", online: false }},
+  {{ id: 3, name: "RPi-01", online: true }},
+]);
+
+const activeSensors = ref(12);
+const messageRate = ref(48);
+
+const recentActivity = ref([
+  {{ id: 1, message: "ESP32-01: Temperature reading 23.5°C" }},
+  {{ id: 2, message: "RPi-01: Motion detected" }},
+  {{ id: 3, message: "ESP8266-01: Connection lost" }},
+]);
+
+onMounted(() => {{
+  // TODO: Connect to MQTT and fetch real data
+}});
+</script>
+"""
+
+
+def _vue_login_vue(project_name: str) -> str:
+    return f"""\
+<template>
+  <div class="min-h-screen flex items-center justify-center bg-gray-950">
+    <div class="bg-gray-800 p-8 rounded-lg shadow-lg w-full max-w-md">
+      <h2 class="text-2xl font-bold mb-6 text-center">{project_name} Dashboard</h2>
+
+      <form @submit.prevent="handleLogin" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium mb-2">Username</label>
+          <input v-model="username" type="text" required
+                 class="w-full p-3 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-green-400" />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-2">Password</label>
+          <input v-model="password" type="password" required
+                 class="w-full p-3 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-green-400" />
+        </div>
+
+        <button type="submit" :disabled="loading"
+                class="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white font-medium py-3 px-4 rounded transition-colors">
+          {{ loading ? 'Logging in...' : 'Login' }}
+        </button>
+      </form>
+
+      <p class="mt-4 text-sm text-gray-400 text-center">
+        Default credentials: admin / admin
+      </p>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import {{ ref }} from "vue";
+import {{ useRouter }} from "vue-router";
+import {{ useAuthStore }} from "../stores/auth";
+
+const router = useRouter();
+const authStore = useAuthStore();
+
+const username = ref("");
+const password = ref("");
+const loading = ref(false);
+
+const handleLogin = async () => {{
+  loading.value = true;
+  try {{
+    await authStore.login(username.value, password.value);
+    router.push("/");
+  }} catch (error) {{
+    alert("Login failed: " + error.message);
+  }} finally {{
+    loading.value = false;
+  }}
+}};
+</script>
+"""
+
+
+def _vue_device_detail_vue() -> str:
+    return """\
+<template>
+  <div class="p-6">
+    <div class="mb-6">
+      <router-link to="/" class="text-green-400 hover:text-green-300">
+        ← Back to Dashboard
+      </router-link>
+    </div>
+
+    <h1 class="text-3xl font-bold mb-6">Device Details</h1>
+
+    <div class="bg-gray-800 p-6 rounded-lg mb-6">
+      <h3 class="text-xl font-semibold mb-4">{{ device.name }}</h3>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <span class="text-gray-400">Status:</span>
+          <span :class="device.online ? 'text-green-400' : 'text-red-400'">
+            {{ device.online ? 'Online' : 'Offline' }}
+          </span>
+        </div>
+        <div>
+          <span class="text-gray-400">Last Seen:</span>
+          <span>{{ device.lastSeen }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-gray-800 p-6 rounded-lg">
+      <h3 class="text-xl font-semibold mb-4">Sensor Data</h3>
+      <div class="space-y-4">
+        <div v-for="sensor in device.sensors" :key="sensor.id"
+             class="flex justify-between items-center p-3 bg-gray-700 rounded">
+          <span>{{ sensor.name }}</span>
+          <span class="font-mono">{{ sensor.value }} {{ sensor.unit }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import {{ ref, onMounted }} from "vue";
+import {{ useRoute }} from "vue-router";
+
+const route = useRoute();
+
+const device = ref({{
+  id: route.params.id,
+  name: `Device ${{route.params.id}}`,
+  online: true,
+  lastSeen: "2 minutes ago",
+  sensors: [
+    {{ id: 1, name: "Temperature", value: "23.5", unit: "°C" }},
+    {{ id: 2, name: "Humidity", value: "65", unit: "%" }},
+    {{ id: 3, name: "Pressure", value: "1013", unit: "hPa" }},
+  ],
+}});
+
+onMounted(() => {{
+  // TODO: Fetch real device data
+}});
+</script>
+"""
+
+
+def _vue_auth_store() -> str:
+    return """\
+import { defineStore } from "pinia";
+import axios from "axios";
+
+export const useAuthStore = defineStore("auth", {
+  state: () => ({
+    token: localStorage.getItem("token") || "",
+    user: null,
+  }),
+
+  getters: {
+    isAuthenticated: (state) => !!state.token,
+  },
+
+  actions: {
+    async login(username, password) {
+      try {
+        const response = await axios.post("/api/auth/login", {
+          username,
+          password,
+        });
+        this.token = response.data.token;
+        this.user = response.data.user;
+        localStorage.setItem("token", this.token);
+        axios.defaults.headers.common["Authorization"] = `Bearer ${this.token}`;
+      } catch (error) {
+        throw new Error("Invalid credentials");
+      }
+    },
+
+    logout() {
+      this.token = "";
+      this.user = null;
+      localStorage.removeItem("token");
+      delete axios.defaults.headers.common["Authorization"];
+    },
+  },
+});
+"""
+
+
 def generate_frontend(config: dict, root: Path):
-    if config.get("frontend") != "react":
+    frontend_type = config.get("frontend")
+    if frontend_type not in ("react", "vue"):
         return
 
     project_name = config["project_name"]
@@ -617,31 +1035,68 @@ def generate_frontend(config: dict, root: Path):
     fe = root / "frontend"
     fe.mkdir(parents=True, exist_ok=True)
 
-    (fe / "package.json").write_text(_package_json(project_name))
-    (fe / "vite.config.js").write_text(_vite_config())
-    (fe / "tailwind.config.js").write_text(_tailwind_config())
-    (fe / "postcss.config.js").write_text(
-        'export default { plugins: { tailwindcss: {}, autoprefixer: {} } };\n'
-    )
-    (fe / "index.html").write_text(_index_html(project_name))
-    (fe / ".env.local").write_text(_env_local())
+    if frontend_type == "react":
+        # React frontend generation
+        (fe / "package.json").write_text(_package_json(project_name), encoding='utf-8')
+        (fe / "vite.config.js").write_text(_vite_config(), encoding='utf-8')
+        (fe / "tailwind.config.js").write_text(_tailwind_config(), encoding='utf-8')
+        (fe / "postcss.config.js").write_text(
+            'export default { plugins: { tailwindcss: {}, autoprefixer: {} } };\n',
+            encoding='utf-8'
+        )
+        (fe / "index.html").write_text(_index_html(project_name), encoding='utf-8')
+        (fe / ".env.local").write_text(_env_local(), encoding='utf-8')
 
-    src = fe / "src"; src.mkdir(exist_ok=True)
-    (src / "main.jsx").write_text(_main_jsx())
-    (src / "index.css").write_text(_index_css())
-    (src / "App.jsx").write_text(_app_jsx(project_name))
+        src = fe / "src"
+        src.mkdir(exist_ok=True)
+        (src / "main.jsx").write_text(_main_jsx(), encoding='utf-8')
+        (src / "index.css").write_text(_index_css(), encoding='utf-8')
+        (src / "App.jsx").write_text(_app_jsx(project_name), encoding='utf-8')
 
-    pages = src / "pages"; pages.mkdir(exist_ok=True)
-    (pages / "Dashboard.jsx").write_text(_dashboard_jsx())
-    (pages / "DeviceDetail.jsx").write_text(_device_detail_jsx())
-    (pages / "Login.jsx").write_text(_login_jsx(project_name))
+        pages = src / "pages"
+        pages.mkdir(exist_ok=True)
+        (pages / "Dashboard.jsx").write_text(_dashboard_jsx(), encoding='utf-8')
+        (pages / "DeviceDetail.jsx").write_text(_device_detail_jsx(), encoding='utf-8')
+        (pages / "Anomalies.jsx").write_text(_anomalies_jsx(), encoding='utf-8')
+        (pages / "Login.jsx").write_text(_login_jsx(project_name), encoding='utf-8')
 
-    components = src / "components"; components.mkdir(exist_ok=True)
-    (components / "Layout.jsx").write_text(_layout_jsx(project_name))
+        components = src / "components"
+        components.mkdir(exist_ok=True)
+        (components / "Layout.jsx").write_text(_layout_jsx(project_name), encoding='utf-8')
 
-    hooks = src / "hooks"; hooks.mkdir(exist_ok=True)
-    (hooks / "useAuth.jsx").write_text(_use_auth_hook())
-    (hooks / "useMqtt.js").write_text(_use_mqtt_hook())
+        hooks = src / "hooks"
+        hooks.mkdir(exist_ok=True)
+        (hooks / "useAuth.jsx").write_text(_use_auth_hook(), encoding='utf-8')
+        (hooks / "useMqtt.js").write_text(_use_mqtt_hook(), encoding='utf-8')
 
-    lib = src / "lib"; lib.mkdir(exist_ok=True)
-    (lib / "api.js").write_text(_api_lib(backend))
+    elif frontend_type == "vue":
+        # Vue.js frontend generation
+        (fe / "package.json").write_text(_vue_package_json(project_name), encoding='utf-8')
+        (fe / "vite.config.js").write_text(_vue_vite_config(), encoding='utf-8')
+        (fe / "tailwind.config.js").write_text(_tailwind_config(), encoding='utf-8')
+        (fe / "postcss.config.js").write_text(
+            'export default { plugins: { tailwindcss: {}, autoprefixer: {} } };\n',
+            encoding='utf-8'
+        )
+        (fe / "index.html").write_text(_vue_index_html(project_name), encoding='utf-8')
+        (fe / ".env.local").write_text(_env_local(), encoding='utf-8')
+
+        src = fe / "src"
+        src.mkdir(exist_ok=True)
+        (src / "main.js").write_text(_vue_main_js(), encoding='utf-8')
+        (src / "index.css").write_text(_index_css(), encoding='utf-8')
+        (src / "App.vue").write_text(_vue_app_vue(project_name), encoding='utf-8')
+
+        views = src / "views"
+        views.mkdir(exist_ok=True)
+        (views / "Dashboard.vue").write_text(_vue_dashboard_vue(), encoding='utf-8')
+        (views / "DeviceDetail.vue").write_text(_vue_device_detail_vue(), encoding='utf-8')
+        (views / "Login.vue").write_text(_vue_login_vue(project_name), encoding='utf-8')
+
+        stores = src / "stores"
+        stores.mkdir(exist_ok=True)
+        (stores / "auth.js").write_text(_vue_auth_store(), encoding='utf-8')
+
+    lib = src / "lib"
+    lib.mkdir(exist_ok=True)
+    (lib / "api.js").write_text(_api_lib(backend), encoding='utf-8')

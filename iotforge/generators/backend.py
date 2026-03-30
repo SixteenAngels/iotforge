@@ -13,6 +13,7 @@ def _django_requirements(db: str) -> str:
     driver = db_cfg.get("driver_py", "")
     driver_line = f"\n{driver}" if driver else ""
     mongo = "\nmotor>=3.3\nbeanie>=1.23" if db == "mongodb" else ""
+    influx = "\ninfluxdb-client>=1.40" if db == "influxdb" else ""
     return f"""\
 Django>=4.2,<5.0
 djangorestframework>=3.14
@@ -21,12 +22,12 @@ djangorestframework-simplejwt>=5.3
 daphne>=4.0
 channels>=4.1
 paho-mqtt>=2.0
-python-decouple>=3.8{driver_line}{mongo}
+python-decouple>=3.8{driver_line}{mongo}{influx}
 """
 
 
 def _django_settings(project_name: str, db: str) -> str:
-    db_cfg = DATABASES.get(db, {})
+    DATABASES.get(db, {})
 
     if db == "sqlite":
         db_block = """\
@@ -67,6 +68,23 @@ DATABASES = {
 MONGODB_URL = config("MONGODB_URL", default="mongodb://localhost:27017")
 MONGODB_DB  = config("MONGODB_DB",  default="iotdb")
 DATABASES   = {}  # Not used with MongoDB"""
+    elif db == "influxdb":
+        db_block = """\
+# InfluxDB — time-series database for sensor data
+# Use alongside another database for metadata
+INFLUXDB_URL      = config("INFLUXDB_URL",      default="http://localhost:8086")
+INFLUXDB_TOKEN    = config("INFLUXDB_TOKEN",    default="your-influxdb-token")
+INFLUXDB_ORG      = config("INFLUXDB_ORG",      default="iot-org")
+INFLUXDB_BUCKET   = config("INFLUXDB_BUCKET",   default="iot-bucket")
+
+# Primary database for metadata (use SQLite as fallback)
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "db.sqlite3",
+    }
+}
+# ↑ Consider using PostgreSQL for production metadata"""
     else:
         db_block = """\
 DATABASES = {
@@ -492,13 +510,14 @@ def _fastapi_requirements(db: str) -> str:
     driver = db_cfg.get("driver_py", "")
     driver_line = f"\n{driver}" if driver else ""
     mongo = "\nmotor>=3.3\nbeanie>=1.23" if db == "mongodb" else "\nsqlalchemy>=2.0\nalembic>=1.13"
+    influx = "\ninfluxdb-client>=1.40" if db == "influxdb" else ""
     return f"""\
 fastapi>=0.110
 uvicorn[standard]>=0.27
 paho-mqtt>=2.0
 python-jose[cryptography]>=3.3
 passlib[bcrypt]>=1.7
-python-decouple>=3.8{driver_line}{mongo}
+python-decouple>=3.8{driver_line}{mongo}{influx}
 """
 
 
@@ -510,6 +529,7 @@ def _node_package_json(project_name: str, db: str) -> str:
     db_cfg = DATABASES.get(db, {})
     driver = db_cfg.get("driver_node", "")
     driver_dep = f',\n    "{driver}": "latest"' if driver else ""
+    influx_dep = ',\n    "@influxdata/influxdb-client": "^1.33"' if db == "influxdb" else ""
     return f'''\
 {{
   "name": "{project_name}-backend",
@@ -528,7 +548,7 @@ def _node_package_json(project_name: str, db: str) -> str:
     "mqtt":          "^5.0",
     "jsonwebtoken":  "^9.0",
     "bcryptjs":      "^2.4",
-    "express-validator": "^7.0"{driver_dep}
+    "express-validator": "^7.0"{driver_dep}{influx_dep}
   }},
   "devDependencies": {{
     "nodemon": "^3.0",
@@ -720,6 +740,587 @@ module.exports = router;
 
 
 # ══════════════════════════════════════════════════════════════════
+# NESTJS
+# ══════════════════════════════════════════════════════════════════
+
+def _nestjs_package_json(project_name: str, db: str) -> str:
+    db_cfg = DATABASES.get(db, {})
+    driver = db_cfg.get("driver_node", "")
+    driver_dep = f',\n    "{driver}": "^9.0"' if driver else ""
+    influx_dep = ',\n    "@influxdata/influxdb-client": "^1.33"' if db == "influxdb" else ""
+    return f'''\
+{{
+  "name": "{project_name}-backend",
+  "version": "0.1.0",
+  "description": "IoT backend with NestJS",
+  "author": "",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {{
+    "build": "nest build",
+    "format": "prettier --write \\"src/**/*.ts\\" \\"test/**/*.ts\\"",
+    "start": "nest start",
+    "start:dev": "nest start --watch",
+    "start:debug": "nest start --debug --watch",
+    "start:prod": "node dist/main",
+    "lint": "eslint \\"{{src,apps,libs,test}}/**/*.{{ts,js}}\\" --fix",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --coverage",
+    "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
+    "test:e2e": "jest --config ./test/jest-e2e.json"
+  }},
+  "dependencies": {{
+    "@nestjs/common": "^10.0.0",
+    "@nestjs/core": "^10.0.0",
+    "@nestjs/platform-express": "^10.0.0",
+    "@nestjs/config": "^3.0.0",
+    "@nestjs/jwt": "^10.0.0",
+    "@nestjs/passport": "^10.0.0",
+    "passport": "^0.6.0",
+    "passport-jwt": "^4.0.0",
+    "passport-local": "^1.0.0",
+    "bcrypt": "^5.1.0",
+    "class-validator": "^0.14.0",
+    "class-transformer": "^0.5.1",
+    "rxjs": "^7.8.1",
+    "mqtt": "^5.0.0",
+    "reflect-metadata": "^0.1.13",
+    "rimraf": "^5.0.0"{driver_dep}{influx_dep}
+  }},
+  "devDependencies": {{
+    "@nestjs/cli": "^10.0.0",
+    "@nestjs/schematics": "^10.0.0",
+    "@nestjs/testing": "^10.0.0",
+    "@types/express": "^4.17.17",
+    "@types/jest": "^29.5.2",
+    "@types/node": "^20.3.1",
+    "@types/passport-jwt": "^3.0.9",
+    "@types/passport-local": "^1.0.35",
+    "@types/supertest": "^2.0.12",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "eslint": "^8.42.0",
+    "eslint-config-prettier": "^9.0.0",
+    "eslint-plugin-prettier": "^5.0.0",
+    "jest": "^29.5.0",
+    "prettier": "^3.0.0",
+    "source-map-support": "^0.5.21",
+    "supertest": "^6.3.3",
+    "ts-jest": "^29.1.0",
+    "ts-loader": "^9.4.3",
+    "ts-node": "^10.9.1",
+    "tsconfig-paths": "^4.2.1",
+    "typescript": "^5.1.3"
+  }},
+  "jest": {{
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
+    "rootDir": "src",
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {{
+      "^.+\\.(t|j)s$": "ts-jest"
+    }},
+    "collectCoverageFrom": [
+      "**/*.(t|j)s"
+    ],
+    "coverageDirectory": "../coverage",
+    "testEnvironment": "node"
+  }}
+}}
+'''
+
+
+def _nestjs_main_ts(project_name: str) -> str:
+    return f'''\
+import {{ NestFactory }} from '@nestjs/core';
+import {{ ValidationPipe }} from '@nestjs/common';
+import {{ AppModule }} from './app.module';
+
+async function bootstrap() {{
+  const app = await NestFactory.create(AppModule);
+
+  app.useGlobalPipes(new ValidationPipe({{
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    transform: true,
+  }}));
+
+  app.enableCors({{
+    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    credentials: true,
+  }});
+
+  await app.listen(process.env.PORT || 3000);
+  console.log(`🚀 {project_name} backend running on: ${{await app.getUrl()}}`);
+}}
+
+bootstrap();
+'''
+
+
+def _nestjs_app_module_ts(db: str) -> str:
+    imports = ["import { Module } from '@nestjs/common';"]
+    module_imports = ["ConfigModule.forRoot({ isGlobal: true })"]
+
+    if db == "mongodb":
+        imports.append("import { MongooseModule } from '@nestjs/mongoose';")
+        module_imports.append("MongooseModule.forRoot(process.env.MONGODB_URI || 'mongodb://localhost:27017/iotdb')")
+    elif db in ("postgresql", "mysql"):
+        imports.append("import { TypeOrmModule } from '@nestjs/typeorm';")
+        db_type = "postgres" if db == "postgresql" else "mysql"
+        module_imports.append(f"""\
+TypeOrmModule.forRoot({{
+  type: '{db_type}',
+  host: process.env.DB_HOST || 'localhost',
+  port: parseInt(process.env.DB_PORT) || {DATABASES[db]['port']},
+  username: process.env.DB_USER || 'iotuser',
+  password: process.env.DB_PASSWORD || 'iotpass',
+  database: process.env.DB_NAME || 'iotdb',
+  entities: [__dirname + '/**/*.entity{{.ts,.js}}'],
+  synchronize: true, // Set to false in production
+}})""")
+
+    imports_str = "\n".join(imports)
+    module_imports_str = ",\n    ".join(module_imports)
+
+    return f'''\
+{imports_str}
+import {{ ConfigModule }} from '@nestjs/config';
+import {{ DevicesModule }} from './devices/devices.module';
+import {{ AuthModule }} from './auth/auth.module';
+import {{ MqttModule }} from './mqtt/mqtt.module';
+
+@Module({{
+  imports: [
+    {module_imports_str},
+    DevicesModule,
+    AuthModule,
+    MqttModule,
+  ],
+}})
+export class AppModule {{}}
+'''
+
+
+def _nestjs_devices_module_ts() -> str:
+    return '''\
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { MongooseModule } from '@nestjs/mongoose';
+import { DevicesService } from './devices.service';
+import { DevicesController } from './devices.controller';
+import { Device } from './device.entity';
+import { DeviceSchema } from './device.schema';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([Device]),
+    MongooseModule.forFeature([{ name: 'Device', schema: DeviceSchema }]),
+  ],
+  controllers: [DevicesController],
+  providers: [DevicesService],
+  exports: [DevicesService],
+})
+export class DevicesModule {}
+'''
+
+
+def _nestjs_devices_service_ts() -> str:
+    return '''\
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { InjectModel } from '@nestjs/mongoose';
+import { Repository, Model } from 'typeorm';
+import { Device } from './device.entity';
+import { DeviceDocument } from './device.schema';
+
+@Injectable()
+export class DevicesService {
+  constructor(
+    @InjectRepository(Device)
+    private readonly deviceRepository: Repository<Device>,
+    @InjectModel('Device')
+    private readonly deviceModel: Model<DeviceDocument>,
+  ) {}
+
+  async findAll(): Promise<Device[]> {
+    // Try TypeORM first, fallback to Mongoose
+    try {
+      return await this.deviceRepository.find();
+    } catch {
+      return await this.deviceModel.find().exec();
+    }
+  }
+
+  async findOne(id: string): Promise<Device> {
+    try {
+      return await this.deviceRepository.findOne({ where: { id } });
+    } catch {
+      return await this.deviceModel.findById(id).exec();
+    }
+  }
+
+  async create(deviceData: Partial<Device>): Promise<Device> {
+    try {
+      const device = this.deviceRepository.create(deviceData);
+      return await this.deviceRepository.save(device);
+    } catch {
+      const device = new this.deviceModel(deviceData);
+      return await device.save();
+    }
+  }
+}
+'''
+
+
+def _nestjs_devices_controller_ts() -> str:
+    return '''\
+import { Controller, Get, Post, Body, Param } from '@nestjs/common';
+import { DevicesService } from './devices.service';
+import { Device } from './device.entity';
+
+@Controller('devices')
+export class DevicesController {
+  constructor(private readonly devicesService: DevicesService) {}
+
+  @Get()
+  async findAll(): Promise<Device[]> {
+    return this.devicesService.findAll();
+  }
+
+  @Get(':id')
+  async findOne(@Param('id') id: string): Promise<Device> {
+    return this.devicesService.findOne(id);
+  }
+
+  @Post()
+  async create(@Body() deviceData: Partial<Device>): Promise<Device> {
+    return this.devicesService.create(deviceData);
+  }
+}
+'''
+
+
+def _nestjs_device_entity_ts() -> str:
+    return '''\
+import { Entity, Column, PrimaryGeneratedColumn, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+
+@Entity()
+export class Device {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column()
+  deviceId: string;
+
+  @Column()
+  name: string;
+
+  @Column({ default: 'esp32' })
+  board: string;
+
+  @Column({ nullable: true })
+  firmwareVersion: string;
+
+  @Column({ default: false })
+  isOnline: boolean;
+
+  @Column({ type: 'timestamp', nullable: true })
+  lastSeen: Date;
+
+  @Column({ type: 'json', nullable: true })
+  metadata: Record<string, any>;
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
+}
+'''
+
+
+def _nestjs_device_schema_ts() -> str:
+    return '''\
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Document } from 'mongoose';
+
+export type DeviceDocument = Device & Document;
+
+@Schema({ timestamps: true })
+export class Device {
+  @Prop({ required: true, unique: true })
+  deviceId: string;
+
+  @Prop({ required: true })
+  name: string;
+
+  @Prop({ default: 'esp32' })
+  board: string;
+
+  @Prop()
+  firmwareVersion: string;
+
+  @Prop({ default: false })
+  isOnline: boolean;
+
+  @Prop()
+  lastSeen: Date;
+
+  @Prop({ type: Object })
+  metadata: Record<string, any>;
+}
+
+export const DeviceSchema = SchemaFactory.createForClass(Device);
+'''
+
+
+def _nestjs_auth_module_ts() -> str:
+    return '''\
+import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
+import { AuthService } from './auth.service';
+import { AuthController } from './auth.controller';
+import { JwtStrategy } from './jwt.strategy';
+import { LocalStrategy } from './local.strategy';
+
+@Module({
+  imports: [
+    PassportModule,
+    JwtModule.register({
+      secret: process.env.JWT_SECRET || 'change-me-in-production',
+      signOptions: { expiresIn: '1h' },
+    }),
+  ],
+  controllers: [AuthController],
+  providers: [AuthService, JwtStrategy, LocalStrategy],
+  exports: [AuthService],
+})
+export class AuthModule {}
+'''
+
+
+def _nestjs_auth_service_ts() -> str:
+    return '''\
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import * as bcrypt from 'bcrypt';
+
+@Injectable()
+export class AuthService {
+  constructor(private jwtService: JwtService) {}
+
+  // In-memory user store - replace with database in production
+  private users = new Map<string, { username: string; password: string }>();
+
+  async validateUser(username: string, password: string): Promise<any> {
+    const user = this.users.get(username);
+    if (user && await bcrypt.compare(password, user.password)) {
+      const { password, ...result } = user;
+      return result;
+    }
+    return null;
+  }
+
+  async login(user: any) {
+    const payload = { username: user.username, sub: user.username };
+    return {
+      access_token: this.jwtService.sign(payload),
+      user,
+    };
+  }
+
+  async register(username: string, password: string) {
+    if (this.users.has(username)) {
+      throw new UnauthorizedException('User already exists');
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    this.users.set(username, { username, password: hashedPassword });
+
+    return { message: 'User registered successfully' };
+  }
+}
+'''
+
+
+def _nestjs_auth_controller_ts() -> str:
+    return '''\
+import { Controller, Request, Post, UseGuards, Body } from '@nestjs/common';
+import { AuthService } from './auth.service';
+import { LocalAuthGuard } from './local-auth.guard';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private authService: AuthService) {}
+
+  @Post('register')
+  async register(@Body() body: { username: string; password: string }) {
+    return this.authService.register(body.username, body.password);
+  }
+
+  @UseGuards(LocalAuthGuard)
+  @Post('login')
+  async login(@Request() req) {
+    return this.authService.login(req.user);
+  }
+}
+'''
+
+
+def _nestjs_jwt_strategy_ts() -> str:
+    return '''\
+import { ExtractJwt, Strategy } from 'passport-jwt';
+import { PassportStrategy } from '@nestjs/passport';
+import { Injectable } from '@nestjs/common';
+
+@Injectable()
+export class JwtStrategy extends PassportStrategy(Strategy) {
+  constructor() {
+    super({
+      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      ignoreExpiration: false,
+      secretOrKey: process.env.JWT_SECRET || 'change-me-in-production',
+    });
+  }
+
+  async validate(payload: any) {
+    return { userId: payload.sub, username: payload.username };
+  }
+}
+'''
+
+
+def _nestjs_local_strategy_ts() -> str:
+    return '''\
+import { Strategy } from 'passport-local';
+import { PassportStrategy } from '@nestjs/passport';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { AuthService } from './auth.service';
+
+@Injectable()
+export class LocalStrategy extends PassportStrategy(Strategy) {
+  constructor(private authService: AuthService) {
+    super();
+  }
+
+  async validate(username: string, password: string): Promise<any> {
+    const user = await this.authService.validateUser(username, password);
+    if (!user) {
+      throw new UnauthorizedException();
+    }
+    return user;
+  }
+}
+'''
+
+
+def _nestjs_local_auth_guard_ts() -> str:
+    return '''\
+import { Injectable } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+
+@Injectable()
+export class LocalAuthGuard extends AuthGuard('local') {}
+'''
+
+
+def _nestjs_mqtt_module_ts() -> str:
+    return '''\
+import { Module } from '@nestjs/common';
+import { MqttService } from './mqtt.service';
+
+@Module({
+  providers: [MqttService],
+  exports: [MqttService],
+})
+export class MqttModule {}
+'''
+
+
+def _nestjs_mqtt_service_ts() -> str:
+    return '''\
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import * as mqtt from 'mqtt';
+
+@Injectable()
+export class MqttService implements OnModuleInit {
+  private client: mqtt.MqttClient;
+
+  onModuleInit() {
+    this.client = mqtt.connect(process.env.MQTT_BROKER || 'mqtt://localhost:1883', {
+      clientId: `nestjs-backend-${Math.random().toString(16).substr(2, 8)}`,
+    });
+
+    this.client.on('connect', () => {
+      console.log('Connected to MQTT broker');
+      this.client.subscribe('iotforge/+/data');
+      this.client.subscribe('iotforge/+/status');
+    });
+
+    this.client.on('message', (topic, message) => {
+      console.log(`MQTT Message: ${topic} - ${message.toString()}`);
+      // Process incoming sensor data here
+    });
+
+    this.client.on('error', (error) => {
+      console.error('MQTT connection error:', error);
+    });
+  }
+
+  publish(topic: string, message: string) {
+    this.client.publish(topic, message);
+  }
+
+  onModuleDestroy() {
+    this.client.end();
+  }
+}
+'''
+
+
+def _nestjs_tsconfig_json() -> str:
+    return '''\
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2021",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "baseUrl": "./",
+    "incremental": true,
+    "skipLibCheck": true,
+    "strictNullChecks": false,
+    "noImplicitAny": false,
+    "strictBindCallApply": false,
+    "forceConsistentCasingInFileNames": false,
+    "noFallthroughCasesInSwitch": false
+  }
+}
+'''
+
+
+def _nestjs_nest_cli_json() -> str:
+    return '''\
+{
+  "$schema": "https://json.schematics.nestjs.com/nest-cli.schema.json",
+  "collection": "@nestjs/schematics",
+  "sourceRoot": "src"
+}
+'''
+
+
+# ══════════════════════════════════════════════════════════════════
 # DOCKER
 # ══════════════════════════════════════════════════════════════════
 
@@ -735,6 +1336,17 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 EXPOSE 8000
 {cmd}
+"""
+    elif backend == "nestjs":
+        return """\
+FROM node:20-slim
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY . .
+RUN npm run build
+EXPOSE 3000
+CMD ["npm", "run", "start:prod"]
 """
     else:
         return """\
@@ -752,17 +1364,17 @@ def _docker_compose(config: dict) -> str:
     backend = config["backend"]
     db      = config["db"]
     broker  = config["broker"]
-    project = config["project_name"]
+    config["project_name"]
 
-    db_cfg     = DATABASES.get(db, {})
-    broker_cfg = BROKERS.get(broker, BROKERS["mosquitto"])
-    be_port    = 8000 if backend in ("django", "fastapi") else 3001
+    DATABASES.get(db, {})
+    BROKERS.get(broker, BROKERS["mosquitto"])
+    be_port    = 8000 if backend in ("django", "fastapi") else (3000 if backend == "nestjs" else 3001)
 
     services = {}
 
     # Broker
     if broker == "mosquitto":
-        services["mosquitto"] = f"""\
+        services["mosquitto"] = """\
     image: eclipse-mosquitto:2
     ports: ["1883:1883", "9001:9001"]
     volumes:
@@ -770,7 +1382,7 @@ def _docker_compose(config: dict) -> str:
       - mosquitto_data:/var/lib/mosquitto
     restart: unless-stopped"""
     elif broker == "hivemq":
-        services["hivemq"] = f"""\
+        services["hivemq"] = """\
     image: hivemq/hivemq-ce:latest
     ports: ["1883:1883", "8080:8080"]
     restart: unless-stopped"""
@@ -866,15 +1478,18 @@ def generate_backend(config: dict, root: Path):
         _scaffold_fastapi(be, project_name, db)
     elif backend == "node":
         _scaffold_node(be, project_name, db)
+    elif backend == "nestjs":
+        _scaffold_nestjs(be, project_name, db)
 
-    (be / "Dockerfile").write_text(_dockerfile(backend))
-    (root / "docker-compose.yml").write_text(_docker_compose(config))
+    (be / "Dockerfile").write_text(_dockerfile(backend), encoding='utf-8')
+    (root / "docker-compose.yml").write_text(_docker_compose(config), encoding='utf-8')
 
 
 def _scaffold_django(be: Path, project_name: str, db: str):
-    cfg = be / "config"; cfg.mkdir(exist_ok=True)
-    (cfg / "__init__.py").write_text("")
-    (cfg / "settings.py").write_text(_django_settings(project_name, db))
+    cfg = be / "config"
+    cfg.mkdir(exist_ok=True)
+    (cfg / "__init__.py").write_text("", encoding='utf-8')
+    (cfg / "settings.py").write_text(_django_settings(project_name, db), encoding='utf-8')
     (cfg / "urls.py").write_text(
         'from django.contrib import admin\nfrom django.urls import path, include\n'
         'from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView\n\n'
@@ -883,7 +1498,8 @@ def _scaffold_django(be: Path, project_name: str, db: str):
         '    path("api/auth/token/",         TokenObtainPairView.as_view()),\n'
         '    path("api/auth/token/refresh/", TokenRefreshView.as_view()),\n'
         '    path("api/", include("devices.urls")),\n'
-        ']\n'
+        ']\n',
+        encoding='utf-8'
     )
     (cfg / "asgi.py").write_text(
         'import os\nfrom django.core.asgi import get_asgi_application\n'
@@ -893,23 +1509,27 @@ def _scaffold_django(be: Path, project_name: str, db: str):
         'application = ProtocolTypeRouter({\n'
         '    "http": get_asgi_application(),\n'
         '    "websocket": AuthMiddlewareStack(URLRouter(routing.websocket_urlpatterns)),\n'
-        '})\n'
+        '})\n',
+        encoding='utf-8'
     )
 
-    dev = be / "devices"; dev.mkdir(exist_ok=True)
-    (dev / "__init__.py").write_text("")
-    (dev / "models.py").write_text(_django_models())
-    (dev / "views.py").write_text(_django_views())
-    (dev / "serializers.py").write_text(_django_serializers())
+    dev = be / "devices"
+    dev.mkdir(exist_ok=True)
+    (dev / "__init__.py").write_text("", encoding='utf-8')
+    (dev / "models.py").write_text(_django_models(), encoding='utf-8')
+    (dev / "views.py").write_text(_django_views(), encoding='utf-8')
+    (dev / "serializers.py").write_text(_django_serializers(), encoding='utf-8')
     (dev / "admin.py").write_text(
         'from django.contrib import admin\nfrom .models import Device, SensorReading, Command\n'
-        '[admin.site.register(m) for m in [Device, SensorReading, Command]]\n'
+        '[admin.site.register(m) for m in [Device, SensorReading, Command]]\n',
+        encoding='utf-8'
     )
     (dev / "urls.py").write_text(
         'from django.urls import path, include\nfrom rest_framework.routers import DefaultRouter\n'
         'from .views import DeviceViewSet\nrouter = DefaultRouter()\n'
         'router.register("devices", DeviceViewSet)\n'
-        'urlpatterns = [path("", include(router.urls))]\n'
+        'urlpatterns = [path("", include(router.urls))]\n',
+        encoding='utf-8'
     )
     (dev / "consumers.py").write_text(
         'import json\nfrom channels.generic.websocket import AsyncWebsocketConsumer\n\n'
@@ -921,38 +1541,44 @@ def _scaffold_django(be: Path, project_name: str, db: str):
         '    async def disconnect(self, code):\n'
         '        await self.channel_layer.group_discard(f"device_{self.device_id}", self.channel_name)\n'
         '    async def device_update(self, event):\n'
-        '        await self.send(text_data=json.dumps(event["data"]))\n'
+        '        await self.send(text_data=json.dumps(event["data"]))\n',
+        encoding='utf-8'
     )
     (dev / "routing.py").write_text(
         'from django.urls import re_path\nfrom . import consumers\n\n'
         'websocket_urlpatterns = [\n'
         '    re_path(r"ws/devices/(?P<device_id>[^/]+)/$", consumers.DeviceConsumer.as_asgi()),\n'
-        ']\n'
+        ']\n',
+        encoding='utf-8'
     )
     (be / "manage.py").write_text(
         '#!/usr/bin/env python\nimport os, sys\n'
         'os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")\n'
         'from django.core.management import execute_from_command_line\n'
-        'execute_from_command_line(sys.argv)\n'
+        'execute_from_command_line(sys.argv)\n',
+        encoding='utf-8'
     )
-    (be / "mqtt_bridge.py").write_text(_django_mqtt_bridge(project_name))
-    (be / "requirements.txt").write_text(_django_requirements(db))
+    (be / "mqtt_bridge.py").write_text(_django_mqtt_bridge(project_name), encoding='utf-8')
+    (be / "requirements.txt").write_text(_django_requirements(db), encoding='utf-8')
 
 
 def _scaffold_fastapi(be: Path, project_name: str, db: str):
-    (be / "main.py").write_text(_fastapi_main(project_name, db))
-    (be / "models.py").write_text(_fastapi_models(db))
-    (be / "requirements.txt").write_text(_fastapi_requirements(db))
+    (be / "main.py").write_text(_fastapi_main(project_name, db), encoding='utf-8')
+    (be / "models.py").write_text(_fastapi_models(db), encoding='utf-8')
+    (be / "requirements.txt").write_text(_fastapi_requirements(db), encoding='utf-8')
 
-    routers = be / "routers"; routers.mkdir(exist_ok=True)
-    (routers / "__init__.py").write_text("")
+    routers = be / "routers"
+    routers.mkdir(exist_ok=True)
+    (routers / "__init__.py").write_text("", encoding='utf-8')
     (routers / "devices.py").write_text(
         'from fastapi import APIRouter\nrouter = APIRouter()\n\n'
-        '@router.get("/")\ndef list_devices():\n    return []\n'
+        '@router.get("/")\ndef list_devices():\n    return []\n',
+        encoding='utf-8'
     )
     (routers / "auth.py").write_text(
         'from fastapi import APIRouter\nrouter = APIRouter()\n\n'
-        '@router.post("/token")\ndef login(body: dict):\n    return {"access_token": "TODO", "token_type": "bearer"}\n'
+        '@router.post("/token")\ndef login(body: dict):\n    return {"access_token": "TODO", "token_type": "bearer"}\n',
+        encoding='utf-8'
     )
     (be / "mqtt_bridge.py").write_text(
         '"""MQTT bridge for FastAPI."""\n'
@@ -963,27 +1589,78 @@ def _scaffold_fastapi(be: Path, project_name: str, db: str):
         '    client.subscribe("+/data")\n'
         '    client.subscribe("+/status")\n'
         '    print("[MQTT Bridge] Started")\n'
-        '    client.loop_forever()\n'
+        '    client.loop_forever()\n',
+        encoding='utf-8'
     )
 
 
 def _scaffold_node(be: Path, project_name: str, db: str):
-    (be / "package.json").write_text(_node_package_json(project_name, db))
+    (be / "package.json").write_text(_node_package_json(project_name, db), encoding='utf-8')
 
-    src = be / "src"; src.mkdir(exist_ok=True)
-    (src / "index.js").write_text(_node_index(project_name, db))
+    src = be / "src"
+    src.mkdir(exist_ok=True)
+    (src / "index.js").write_text(_node_index(project_name, db), encoding='utf-8')
 
-    routes = src / "routes"; routes.mkdir(exist_ok=True)
-    (routes / "devices.js").write_text(_node_device_routes())
-    (routes / "auth.js").write_text(_node_auth_routes())
+    routes = src / "routes"
+    routes.mkdir(exist_ok=True)
+    (routes / "devices.js").write_text(_node_device_routes(), encoding='utf-8')
+    (routes / "auth.js").write_text(_node_auth_routes(), encoding='utf-8')
 
-    middleware = src / "middleware"; middleware.mkdir(exist_ok=True)
-    (middleware / "auth.js").write_text(_node_auth_middleware())
+    middleware = src / "middleware"
+    middleware.mkdir(exist_ok=True)
+    (middleware / "auth.js").write_text(_node_auth_middleware(), encoding='utf-8')
 
-    mqtt_dir = src / "mqtt"; mqtt_dir.mkdir(exist_ok=True)
-    (mqtt_dir / "bridge.js").write_text(_node_mqtt_bridge(project_name))
+    mqtt_dir = src / "mqtt"
+    mqtt_dir.mkdir(exist_ok=True)
+    (mqtt_dir / "bridge.js").write_text(_node_mqtt_bridge(project_name), encoding='utf-8')
 
     (be / ".env.example").write_text(
-        f'PORT=3001\nJWT_SECRET=change-me\n'
-        f'MQTT_BROKER=localhost\nMQTT_PORT=1883\nMQTT_USER=\nMQTT_PASS=\n'
+        'PORT=3001\nJWT_SECRET=change-me\n'
+        'MQTT_BROKER=localhost\nMQTT_PORT=1883\nMQTT_USER=\nMQTT_PASS=\n',
+        encoding='utf-8'
+    )
+
+
+def _scaffold_nestjs(be: Path, project_name: str, db: str):
+    (be / "package.json").write_text(_nestjs_package_json(project_name, db), encoding='utf-8')
+    (be / "tsconfig.json").write_text(_nestjs_tsconfig_json(), encoding='utf-8')
+    (be / "nest-cli.json").write_text(_nestjs_nest_cli_json(), encoding='utf-8')
+
+    src = be / "src"
+    src.mkdir(exist_ok=True)
+    (src / "main.ts").write_text(_nestjs_main_ts(project_name), encoding='utf-8')
+    (src / "app.module.ts").write_text(_nestjs_app_module_ts(db), encoding='utf-8')
+
+    # Devices module
+    devices = src / "devices"
+    devices.mkdir(exist_ok=True)
+    (devices / "devices.module.ts").write_text(_nestjs_devices_module_ts(), encoding='utf-8')
+    (devices / "devices.service.ts").write_text(_nestjs_devices_service_ts(), encoding='utf-8')
+    (devices / "devices.controller.ts").write_text(_nestjs_devices_controller_ts(), encoding='utf-8')
+    (devices / "device.entity.ts").write_text(_nestjs_device_entity_ts(), encoding='utf-8')
+    (devices / "device.schema.ts").write_text(_nestjs_device_schema_ts(), encoding='utf-8')
+
+    # Auth module
+    auth = src / "auth"
+    auth.mkdir(exist_ok=True)
+    (auth / "auth.module.ts").write_text(_nestjs_auth_module_ts(), encoding='utf-8')
+    (auth / "auth.service.ts").write_text(_nestjs_auth_service_ts(), encoding='utf-8')
+    (auth / "auth.controller.ts").write_text(_nestjs_auth_controller_ts(), encoding='utf-8')
+    (auth / "jwt.strategy.ts").write_text(_nestjs_jwt_strategy_ts(), encoding='utf-8')
+    (auth / "local.strategy.ts").write_text(_nestjs_local_strategy_ts(), encoding='utf-8')
+    (auth / "local-auth.guard.ts").write_text(_nestjs_local_auth_guard_ts(), encoding='utf-8')
+
+    # MQTT module
+    mqtt_dir = src / "mqtt"
+    mqtt_dir.mkdir(exist_ok=True)
+    (mqtt_dir / "mqtt.module.ts").write_text(_nestjs_mqtt_module_ts(), encoding='utf-8')
+    (mqtt_dir / "mqtt.service.ts").write_text(_nestjs_mqtt_service_ts(), encoding='utf-8')
+
+    (be / ".env.example").write_text(
+        'PORT=3000\nJWT_SECRET=change-me-in-production\n'
+        'FRONTEND_URL=http://localhost:5173\n'
+        'MQTT_BROKER=localhost\nMQTT_PORT=1883\nMQTT_USER=\nMQTT_PASS=\n'
+        'DB_HOST=localhost\nDB_PORT=5432\nDB_NAME=iotdb\nDB_USER=iotuser\nDB_PASSWORD=iotpass\n'
+        'MONGODB_URI=mongodb://localhost:27017/iotdb\n',
+        encoding='utf-8'
     )

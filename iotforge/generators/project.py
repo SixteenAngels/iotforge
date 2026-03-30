@@ -48,7 +48,7 @@ def generate_project(config: dict, console: Console):
 
 def _generate_mqtt(config: dict, root: Path):
     broker     = config.get("broker", "mosquitto")
-    broker_cfg = config.get("broker_cfg", {})
+    config.get("broker_cfg", {})
     project    = config["project_name"]
     mqtt_dir   = root / "mqtt"
     mqtt_dir.mkdir(exist_ok=True)
@@ -73,7 +73,7 @@ persistence true
 persistence_location /var/lib/mosquitto/
 log_dest stdout
 log_type all
-""")
+""", encoding='utf-8')
     elif broker == "hivemq":
         (mqtt_dir / "hivemq-config.xml").write_text("""\
 <?xml version="1.0"?>
@@ -89,7 +89,7 @@ log_type all
     </websocket-listener>
   </listeners>
 </hivemq>
-""")
+""", encoding='utf-8')
 
     # Topic schema docs
     (mqtt_dir / "topics.md").write_text(f"""\
@@ -126,7 +126,7 @@ log_type all
 ```json
 {{ "device_id": "{project}-01", "status": "online", "uptime_ms": 12345 }}
 ```
-""")
+""", encoding='utf-8')
 
 
 def _generate_env(config: dict, root: Path):
@@ -167,11 +167,11 @@ def _generate_env(config: dict, root: Path):
                 f"DB_NAME={project}db",
                 "DB_USER=iotuser",
                 "DB_PASSWORD=iotpass",
-                f"DB_HOST=localhost",
+                "DB_HOST=localhost",
                 f"DB_PORT={db_cfg.get('port', 5432)}",
             ]
 
-    (root / ".env.example").write_text("\n".join(lines) + "\n")
+    (root / ".env.example").write_text("\n".join(lines) + "\n", encoding='utf-8')
 
 
 def _generate_readme(config: dict, root: Path):
@@ -190,7 +190,7 @@ def _generate_readme(config: dict, root: Path):
 
     fe_section = ""
     if frontend == "react":
-        fe_section = f"""\
+        fe_section = """\
 ### 3. Start the frontend
 
 ```bash
@@ -304,7 +304,7 @@ PRs welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 MIT
-""")
+""", encoding='utf-8')
 
 
 def _write_extras(config: dict, root: Path):
@@ -352,7 +352,7 @@ firmware/.pioenvs/
 # OS
 .DS_Store
 Thumbs.db
-""")
+""", encoding='utf-8')
 
     # Makefile for convenience
     backend = config.get("backend", "django")
@@ -385,4 +385,4 @@ simulate:
 
 doctor:
 \tiotforge doctor
-""")
+""", encoding='utf-8')

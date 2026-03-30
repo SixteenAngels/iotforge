@@ -2,20 +2,24 @@
 
 BOARDS = {
     "esp32":        {"name": "Espressif ESP32",       "platform": "espressif32", "board_id": "esp32dev",          "framework": "arduino", "has_wifi": True,  "has_bt": True,  "lang": "cpp"},
+    "esp32-s3":     {"name": "Espressif ESP32-S3",    "platform": "espressif32", "board_id": "esp32-s3-devkitc-1", "framework": "arduino", "has_wifi": True,  "has_bt": True,  "lang": "cpp"},
+    "esp32-c3":     {"name": "Espressif ESP32-C3",    "platform": "espressif32", "board_id": "esp32-c3-devkitc-02", "framework": "arduino", "has_wifi": True,  "has_bt": True,  "lang": "cpp"},
     "esp8266":      {"name": "Espressif ESP8266",      "platform": "espressif8266","board_id": "esp8266dev",        "framework": "arduino", "has_wifi": True,  "has_bt": False, "lang": "cpp"},
     "arduino-uno":  {"name": "Arduino Uno",            "platform": "atmelavr",    "board_id": "uno",               "framework": "arduino", "has_wifi": False, "has_bt": False, "lang": "cpp"},
     "arduino-mega": {"name": "Arduino Mega",           "platform": "atmelavr",    "board_id": "megaatmega2560",    "framework": "arduino", "has_wifi": False, "has_bt": False, "lang": "cpp"},
     "stm32":        {"name": "STM32 Nucleo F401RE",    "platform": "ststm32",     "board_id": "nucleo_f401re",     "framework": "arduino", "has_wifi": False, "has_bt": False, "lang": "cpp"},
     "raspberry-pi": {"name": "Raspberry Pi",           "platform": None,           "board_id": None,                "framework": None,      "has_wifi": True,  "has_bt": True,  "lang": "python"},
+    "rpi-pico":     {"name": "Raspberry Pi Pico",      "platform": "raspberrypi", "board_id": "pico",              "framework": "arduino", "has_wifi": False, "has_bt": False, "lang": "cpp"},
     "generic":      {"name": "Generic / Custom Board", "platform": "atmelavr",    "board_id": "uno",               "framework": "arduino", "has_wifi": False, "has_bt": False, "lang": "cpp"},
 }
 
-FRONTENDS = ["react", "none"]
+FRONTENDS = ["react", "vue", "none"]
 
 BACKENDS = {
     "django":  {"name": "Django REST Framework", "lang": "python", "port": 8000},
     "fastapi": {"name": "FastAPI",               "lang": "python", "port": 8000},
     "node":    {"name": "Node.js / Express",     "lang": "node",   "port": 3001},
+    "nestjs":  {"name": "NestJS",                "lang": "node",   "port": 3000},
 }
 
 DATABASES = {
@@ -23,6 +27,7 @@ DATABASES = {
     "mysql":      {"name": "MySQL",      "port": 3306, "driver_py": "mysqlclient",     "driver_node": "mysql2",  "docker_image": "mysql:8"},
     "sqlite":     {"name": "SQLite",     "port": None, "driver_py": None,              "driver_node": "better-sqlite3", "docker_image": None},
     "mongodb":    {"name": "MongoDB",    "port": 27017,"driver_py": "motor",           "driver_node": "mongoose","docker_image": "mongo:6"},
+    "influxdb":   {"name": "InfluxDB",   "port": 8086, "driver_py": "influxdb-client", "driver_node": "@influxdata/influxdb-client", "docker_image": "influxdb:2.7"},
     "custom":     {"name": "Custom",     "port": None, "driver_py": None,              "driver_node": None,      "docker_image": None},
 }
 

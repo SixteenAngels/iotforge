@@ -3,7 +3,6 @@
 from pathlib import Path
 from datetime import datetime
 import json
-import os
 
 REGISTRY_PATH = Path.home() / ".iotforge" / "projects.json"
 
@@ -39,6 +38,24 @@ def register_project(config: dict, project_path: Path):
         "sensors":      config.get("sensors",  []),
         "features":     config.get("features", []),
     }
+    _save_registry(registry)
+
+
+def register_feature(project_path: Path, feature: str):
+    """Update a registered project with an added feature."""
+    registry = _load_registry()
+    key = str(project_path.resolve())
+    meta = registry.get(key) or _detect_from_files(project_path)
+    if not meta:
+        return
+
+    features = list(meta.get("features", []))
+    if feature not in features:
+        features.append(feature)
+    meta["features"] = features
+    meta["path"] = key
+    meta["project_name"] = meta.get("project_name", project_path.name)
+    registry[key] = meta
     _save_registry(registry)
 
 
@@ -178,7 +195,6 @@ def cmd_upgrade(project_dir: Path, console):
 
 def _regenerate_file(rel: str, meta: dict, project_dir: Path) -> str | None:
     """Return freshly generated content for a boilerplate file."""
-    from iotforge.generators.project import _write_extras, _generate_mqtt
 
     if rel == ".gitignore":
         return """\
@@ -243,10 +259,29 @@ def _detect_from_files(project_dir: Path) -> dict | None:
          else "unknown"
 
     has_react   = (project_dir / "frontend" / "package.json").exists()
-    has_firmware = (project_dir / "firmware").exists()
+    (project_dir / "firmware").exists()
     is_rpi      = (project_dir / "firmware" / "main.py").exists()
 
     board = "raspberry-pi" if is_rpi else "esp32"
+
+    features = []
+    feature_markers = {
+        "ota": project_dir / "backend" / "ota",
+        "alerts": project_dir / "backend" / "alerts",
+        "grafana": project_dir / "frontend" / "src" / "pages" / "Grafana.jsx",
+        "display": project_dir / "firmware" / "include" / "display.h",
+        "anomaly": project_dir / "backend" / "anomaly",
+        "fleet": project_dir / "backend" / "fleet",
+        "shadow": project_dir / "backend" / "shadow",
+        "export": project_dir / "backend" / "export",
+        "rbac": project_dir / "backend" / "rbac",
+        "e2e": project_dir / "e2e" / "playwright.config.js",
+        "lora": project_dir / "firmware" / "src" / "lora.cpp",
+        "docs": project_dir / "docs" / "openapi.yaml",
+    }
+    for name, marker in feature_markers.items():
+        if marker.exists():
+            features.append(name)
 
     return {
         "project_name": project_dir.name,
@@ -256,7 +291,7 @@ def _detect_from_files(project_dir: Path) -> dict | None:
         "db":           "unknown",
         "broker":       "mosquitto",
         "sensors":      [],
-        "features":     [],
+        "features":     features,
         "iotforge_ver": "?",
         "created_at":   "?",
     }

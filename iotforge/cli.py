@@ -67,11 +67,16 @@ def new(project_name, board, frontend, backend, db, broker, output, yes):
     """
     console.print(LOGO)
 
-    if not board:    board    = _prompt("Board",    list(BOARDS.keys()),    "esp32")
-    if not frontend: frontend = _prompt("Frontend", FRONTENDS,              "react")
-    if not backend:  backend  = _prompt("Backend",  list(BACKENDS.keys()),  "django")
-    if not db:       db       = _prompt("Database", list(DATABASES.keys()), "postgresql")
-    if not broker:   broker   = _prompt("Broker",   list(BROKERS.keys()),   "mosquitto")
+    if not board:
+        board = _prompt("Board", list(BOARDS.keys()), "esp32")
+    if not frontend:
+        frontend = _prompt("Frontend", FRONTENDS, "react")
+    if not backend:
+        backend = _prompt("Backend", list(BACKENDS.keys()), "django")
+    if not db:
+        db = _prompt("Database", list(DATABASES.keys()), "postgresql")
+    if not broker:
+        broker = _prompt("Broker", list(BROKERS.keys()), "mosquitto")
 
     config = dict(project_name=project_name, board=board, frontend=frontend,
                   backend=backend, db=db, broker=broker, output=output)
@@ -148,7 +153,10 @@ def add_auth(project_dir):
     Supports Django (simplejwt), FastAPI (jose), and Node (jsonwebtoken).
     """
     from iotforge.commands import cmd_add_auth
-    cmd_add_auth(Path(project_dir))
+    d = Path(project_dir)
+    cmd_add_auth(d)
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d, "auth")
 
 
 @add.command("ota")
@@ -165,8 +173,11 @@ def add_ota(project_dir, backend):
     """
     from iotforge.features.ota import generate_ota
     d = Path(project_dir)
-    if not backend: backend = _detect_backend(d)
+    if not backend:
+        backend = _detect_backend(d)
     generate_ota(d, backend)
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d, "ota")
     console.print("\n[green]✓ OTA scaffold added![/green]")
     console.print("[dim]  firmware/src/ota.cpp · backend/ota/ · frontend/.../OTA.jsx[/dim]\n")
 
@@ -182,8 +193,11 @@ def add_alerts(project_dir, backend):
     """
     from iotforge.features.alerts import generate_alerts
     d = Path(project_dir)
-    if not backend: backend = _detect_backend(d)
+    if not backend:
+        backend = _detect_backend(d)
     generate_alerts(d, backend)
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d, "alerts")
     console.print("\n[green]✓ Alerts scaffold added![/green]")
     console.print("[dim]  backend/alerts/ · frontend/.../Alerts.jsx[/dim]\n")
 
@@ -199,7 +213,10 @@ def add_tls(project_dir, domain):
       iotforge add tls --domain mydevice.local
     """
     from iotforge.features.tls import generate_tls
-    generate_tls(Path(project_dir))
+    d = Path(project_dir)
+    generate_tls(d)
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d, "tls")
     console.print("\n[green]✓ TLS scaffold added![/green]")
     console.print(f"[dim]  bash tls/generate_certs.sh {domain}  then docker compose up -d[/dim]\n")
 
@@ -218,8 +235,11 @@ def add_ci(project_dir, backend, db, deploy):
     """
     from iotforge.features.ci import generate_ci
     d = Path(project_dir)
-    if not backend: backend = _detect_backend(d)
+    if not backend:
+        backend = _detect_backend(d)
     generate_ci(d, backend, db, deploy_target=deploy if deploy != "none" else None)
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d, "ci")
     console.print("\n[green]✓ CI/CD workflows added![/green]")
     console.print("[dim]  .github/workflows/ · .github/pull_request_template.md[/dim]\n")
 
@@ -233,7 +253,10 @@ def add_grafana(project_dir):
     Pre-loads a sensor dashboard. Adds a Grafana page to React frontend.
     """
     from iotforge.features.grafana import generate_grafana
-    generate_grafana(Path(project_dir))
+    d = Path(project_dir)
+    generate_grafana(d)
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d, "grafana")
     console.print("\n[green]✓ Grafana stack added![/green]")
     console.print("[dim]  docker compose up -d  →  Grafana at http://localhost:3000[/dim]")
     console.print("[dim]  Default: admin / admin  |  Update INFLUXDB_TOKEN in .env[/dim]\n")
@@ -254,7 +277,10 @@ def add_display(project_dir, display_type):
     from iotforge.features.display import generate_display, DISPLAYS
     if not display_type:
         display_type = _prompt("Display type", list(DISPLAYS.keys()), "ili9341")
-    generate_display(Path(project_dir), display_type)
+    d_path = Path(project_dir)
+    generate_display(d_path, display_type)
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d_path, "display")
     d = DISPLAYS[display_type]
     console.print(f"\n[green]✓ Display scaffold added![/green] ({d['name']})")
     console.print("[dim]  firmware/include/display.h · firmware/src/display.cpp · firmware/DISPLAY.md[/dim]\n")
@@ -263,6 +289,120 @@ def add_display(project_dir, display_type):
 # ══════════════════════════════════════════════════════════════════
 # iotforge list / info / upgrade
 # ══════════════════════════════════════════════════════════════════
+
+@add.command("anomaly")
+@click.option("--project-dir", "-p", default=".", type=click.Path())
+@click.option("--backend", type=click.Choice(["django","fastapi","node"], case_sensitive=False), default=None)
+def add_anomaly(project_dir, backend):
+    """Add AI anomaly detection scaffolding."""
+    from iotforge.features.advanced import generate_anomaly
+    d = Path(project_dir)
+    generate_anomaly(d, backend or _detect_backend(d))
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d, "anomaly")
+    console.print("\n[green]✓ Anomaly detection scaffold added![/green]")
+    console.print("[dim]  backend/anomaly/ · frontend/src/pages/Anomalies.jsx[/dim]\n")
+
+
+@add.command("fleet")
+@click.option("--project-dir", "-p", default=".", type=click.Path())
+@click.option("--backend", type=click.Choice(["django","fastapi","node"], case_sensitive=False), default=None)
+def add_fleet(project_dir, backend):
+    """Add fleet grouping and bulk dispatch scaffolding."""
+    from iotforge.features.advanced import generate_fleet, patch_react_navigation
+    d = Path(project_dir)
+    generate_fleet(d, backend or _detect_backend(d))
+    patch_react_navigation(d)
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d, "fleet")
+    console.print("\n[green]✓ Fleet scaffold added![/green]")
+    console.print("[dim]  backend/fleet/ · frontend/src/pages/Fleet.jsx[/dim]\n")
+
+
+@add.command("shadow")
+@click.option("--project-dir", "-p", default=".", type=click.Path())
+@click.option("--backend", type=click.Choice(["django","fastapi","node"], case_sensitive=False), default=None)
+def add_shadow(project_dir, backend):
+    """Add device twin / shadow scaffolding."""
+    from iotforge.features.advanced import generate_shadow, patch_react_navigation
+    d = Path(project_dir)
+    generate_shadow(d, backend or _detect_backend(d))
+    patch_react_navigation(d)
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d, "shadow")
+    console.print("\n[green]✓ Shadow scaffold added![/green]")
+    console.print("[dim]  backend/shadow/ · frontend/src/pages/Shadow.jsx[/dim]\n")
+
+
+@add.command("export")
+@click.option("--project-dir", "-p", default=".", type=click.Path())
+@click.option("--backend", type=click.Choice(["django","fastapi","node"], case_sensitive=False), default=None)
+def add_export(project_dir, backend):
+    """Add CSV and JSON export endpoints plus UI."""
+    from iotforge.features.advanced import generate_export, patch_react_navigation
+    d = Path(project_dir)
+    generate_export(d, backend or _detect_backend(d))
+    patch_react_navigation(d)
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d, "export")
+    console.print("\n[green]✓ Export scaffold added![/green]")
+    console.print("[dim]  backend/export/ · frontend/src/pages/ExportPage.jsx[/dim]\n")
+
+
+@add.command("rbac")
+@click.option("--project-dir", "-p", default=".", type=click.Path())
+@click.option("--backend", type=click.Choice(["django","fastapi","node"], case_sensitive=False), default=None)
+def add_rbac(project_dir, backend):
+    """Add role-based access control scaffolding."""
+    from iotforge.features.advanced import generate_rbac, patch_react_navigation
+    d = Path(project_dir)
+    generate_rbac(d, backend or _detect_backend(d))
+    patch_react_navigation(d)
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d, "rbac")
+    console.print("\n[green]✓ RBAC scaffold added![/green]")
+    console.print("[dim]  backend/rbac/ · frontend/src/pages/RBAC.jsx[/dim]\n")
+
+
+@add.command("e2e")
+@click.option("--project-dir", "-p", default=".", type=click.Path())
+def add_e2e(project_dir):
+    """Add Playwright end-to-end tests."""
+    from iotforge.features.advanced import generate_e2e
+    d = Path(project_dir)
+    generate_e2e(d)
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d, "e2e")
+    console.print("\n[green]✓ Playwright scaffold added![/green]")
+    console.print("[dim]  e2e/playwright.config.js · e2e/tests/*.spec.js[/dim]\n")
+
+
+@add.command("lora")
+@click.option("--project-dir", "-p", default=".", type=click.Path())
+def add_lora(project_dir):
+    """Add LoRa / LoRaWAN firmware support."""
+    from iotforge.features.advanced import generate_lora
+    d = Path(project_dir)
+    generate_lora(d)
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d, "lora")
+    console.print("\n[green]✓ LoRa scaffold added![/green]")
+    console.print("[dim]  firmware/src/lora.cpp · firmware/lorawan_decoder.js[/dim]\n")
+
+
+@add.command("docs")
+@click.option("--project-dir", "-p", default=".", type=click.Path())
+@click.option("--backend", type=click.Choice(["django","fastapi","node"], case_sensitive=False), default=None)
+def add_docs(project_dir, backend):
+    """Add OpenAPI YAML, Postman collection, and Swagger/ReDoc assets."""
+    from iotforge.features.advanced import generate_docs
+    d = Path(project_dir)
+    generate_docs(d, backend or _detect_backend(d))
+    from iotforge.features.project_mgmt import register_feature
+    register_feature(d, "docs")
+    console.print("\n[green]✓ Docs scaffold added![/green]")
+    console.print("[dim]  docs/openapi.yaml · docs/postman_collection.json[/dim]\n")
+
 
 @cli.command("list")
 def project_list():
@@ -456,13 +596,16 @@ def _print_next_steps(project_name: str, backend: str, frontend: str):
         console.print("  [cyan]cd frontend && npm install && npm run dev[/cyan]")
     console.print("  [cyan]Open firmware/ in PlatformIO → flash your board[/cyan]")
     console.print(f"\n  [dim]iotforge simulate {project_name}  ← test without hardware[/dim]")
-    console.print(f"  [dim]iotforge doctor                  ← check your system[/dim]\n")
+    console.print("  [dim]iotforge doctor                  ← check your system[/dim]\n")
 
 
 def _detect_backend(project_dir: Path) -> str:
-    if (project_dir / "backend" / "manage.py").exists():   return "django"
-    if (project_dir / "backend" / "main.py").exists():     return "fastapi"
-    if (project_dir / "backend" / "package.json").exists():return "node"
+    if (project_dir / "backend" / "manage.py").exists():
+        return "django"
+    if (project_dir / "backend" / "main.py").exists():
+        return "fastapi"
+    if (project_dir / "backend" / "package.json").exists():
+        return "node"
     return "django"  # fallback
 
 

@@ -1,18 +1,14 @@
 """All iotforge subcommands: add sensor, add auth, doctor, simulate, deploy, tui."""
 
-import os
 import sys
 import json
 import time
-import shutil
 import random
 import subprocess
-import threading
 from pathlib import Path
 from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
-from rich.progress import Progress, SpinnerColumn, TextColumn
 
 console = Console()
 
@@ -39,7 +35,7 @@ def cmd_add_sensor(sensor: str, project_dir: Path):
         protos = "\n".join(f"float read_{sensor}_{f}();" for f in s["fields"])
         if f"read_{sensor}" not in existing:
             sensors_h.write_text(existing.rstrip() + f"\n{protos}\n")
-            console.print(f"  [green]✓[/green] Patched firmware/include/sensors.h")
+            console.print("  [green]✓[/green] Patched firmware/include/sensors.h")
 
     if sensors_cpp.exists():
         existing = sensors_cpp.read_text()
@@ -49,7 +45,7 @@ def cmd_add_sensor(sensor: str, project_dir: Path):
         )
         if f"read_{sensor}" not in existing:
             sensors_cpp.write_text(existing.rstrip() + f"\n\n// {s['name']} ({s['type']})\n{impls}\n")
-            console.print(f"  [green]✓[/green] Patched firmware/src/sensors.cpp")
+            console.print("  [green]✓[/green] Patched firmware/src/sensors.cpp")
 
     # 2. Patch platformio.ini lib_deps
     pio_ini = project_dir / "firmware" / "platformio.ini"
@@ -68,7 +64,7 @@ def cmd_add_sensor(sensor: str, project_dir: Path):
         if widget_comment not in content:
             widget = f"\n{widget_comment}\n// Fields: {', '.join(s['fields'])}\n"
             dashboard.write_text(content + widget)
-            console.print(f"  [green]✓[/green] Dashboard widget placeholder added")
+            console.print("  [green]✓[/green] Dashboard widget placeholder added")
 
     console.print(f"\n[bold]Fields exposed:[/bold] {', '.join(s['fields'])}")
     console.print(f"[bold]Firmware library:[/bold] {s['lib'] or 'None (built-in)'}")
@@ -385,7 +381,7 @@ primary_region = "iad"
   cpus = 1
 """)
     (d / "Dockerfile").write_text("# Use the Dockerfile in backend/ — copy it here for fly deploy\n")
-    (d / "README.md").write_text(f"""\
+    (d / "README.md").write_text("""\
 # Deploy to Fly.io
 
 1. Install flyctl: `curl -L https://fly.io/install.sh | sh`

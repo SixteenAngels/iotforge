@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "iotforge"
+version = "0.1.0"
+description = "The flexible IoT project scaffolder — ESP32/Arduino/STM32 + React + Django/FastAPI/Node + any DB + MQTT, wired together."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [
+    { name = "Ocloo Prosper Nulako Kwaku", email = "ponk3020@gmail.com" }
+]
+keywords = ["iot", "esp32", "arduino", "stm32", "mqtt", "django", "fastapi", "react", "scaffold", "cli", "platformio"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Code Generators",
+]
+requires-python = ">=3.10"
+dependencies = [
+    "click>=8.1",
+    "rich>=13.0",
+]
+
+[project.optional-dependencies]
+simulate = ["paho-mqtt>=2.0"]
+tui      = ["textual>=0.55"]
+dev      = ["pytest>=8.0", "ruff>=0.3", "paho-mqtt>=2.0"]
+
+[project.scripts]
+iotforge = "iotforge.cli:main"
+
+[project.urls]
+Homepage   = "https://github.com/ponk3020/iotforge"
+Repository = "https://github.com/ponk3020/iotforge"
+Issues     = "https://github.com/ponk3020/iotforge/issues"
+
+[tool.setuptools.packages.find]
+where   = ["."]
+include = ["iotforge*"]
+
+[tool.ruff]
+line-length    = 110
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

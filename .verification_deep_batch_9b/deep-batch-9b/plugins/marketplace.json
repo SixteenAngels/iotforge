@@ -1,0 +1,6 @@
+{
+  "plugins": [
+    {"name":"alerts-pro","category":"notifications","description":"Extended alert routing"},
+    {"name":"fleet-pro","category":"operations","description":"Advanced fleet orchestration"}
+  ]
+}

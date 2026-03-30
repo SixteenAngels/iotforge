@@ -1,0 +1,2 @@
+import { SafeAreaView, ScrollView, Text, View } from "react-native";
+export default function App(){return <SafeAreaView style={{flex:1,backgroundColor:"#08111a"}}><ScrollView contentContainerStyle={{padding:24,gap:16}}><Text style={{color:"#f8fafc",fontSize:28,fontWeight:"700"}}>iotforge Mobile</Text><View style={{backgroundColor:"#0f172a",padding:16,borderRadius:16}}><Text style={{color:"#94a3b8"}}>Companion app scaffold for device status, alerts, and quick actions.</Text></View></ScrollView></SafeAreaView>;}

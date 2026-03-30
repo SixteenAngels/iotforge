@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iotforge-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: iotforge-backend
+  template:
+    metadata:
+      labels:
+        app: iotforge-backend
+    spec:
+      containers:
+        - name: backend
+          image: iotforge/backend:latest
+          ports:
+            - containerPort: 8000

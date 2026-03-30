@@ -1,0 +1,31 @@
+version: "3.9"
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports: ["1883:1883", "9001:9001"]
+    volumes:
+      - ./mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto_data:/var/lib/mosquitto
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB:       ${DB_NAME:-iotdb}
+      POSTGRES_USER:     ${DB_USER:-iotuser}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-iotpass}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    ports: ["8000:8000"]
+    env_file: [.env]
+    depends_on: [mosquitto, postgres]
+    command: sh -c "python manage.py migrate && daphne -b 0.0.0.0 -p 8000 config.asgi:application"
+    restart: unless-stopped
+
+volumes:
+  mosquitto_data:
+  postgres_data:
